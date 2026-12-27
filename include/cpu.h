@@ -304,6 +304,26 @@ private:
     u8 op_brk();
     u8 op_rti();
 
+    // Unofficial opcodes (src/cpu_unofficial.cpp)
+    u8 op_nop_implied();
+    template <AddressingResult (Cpu6502::*Mode)()> u8 op_nop_read();
+    template <AddressingResult (Cpu6502::*Mode)()> u8 op_lax();
+    template <AddressingResult (Cpu6502::*Mode)()> u8 op_sax();
+
+    // Read-modify-write combos: each takes the memory value, updates A and
+    // flags, and returns the value to write back.
+    u8 do_slo(u8 v);
+    u8 do_rla(u8 v);
+    u8 do_sre(u8 v);
+    u8 do_rra(u8 v);
+    u8 do_dcp(u8 v);
+    u8 do_isc(u8 v);
+    template <AddressingResult (Cpu6502::*Mode)(), u8 (Cpu6502::*Op)(u8)> u8 op_rmw();
+    // Registers all seven addressing modes of one combo, starting at row `base`.
+    template <u8 (Cpu6502::*Op)(u8)>
+    static void add_rmw(std::array<Instruction, 256>& table, u8 base, const char* name);
+
+    static void add_unofficial_opcodes(std::array<Instruction, 256>& table);
     static std::array<Instruction, 256> build_table();
     static const std::array<Instruction, 256> kInstructionTable;
 };

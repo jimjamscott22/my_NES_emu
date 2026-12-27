@@ -687,6 +687,8 @@ std::array<Instruction, 256> Cpu6502::build_table() {
     t[0xD8] = {"CLD", 2, &Cpu6502::op_cld};
     t[0xF8] = {"SED", 2, &Cpu6502::op_sed};
 
+    add_unofficial_opcodes(t);
+
     return t;
 }
 

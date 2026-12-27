@@ -1,5 +1,6 @@
 #include <charconv>
 #include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <stdexcept>
 #include <string_view>
@@ -40,6 +41,10 @@ int main(int argc, char* argv[]) {
         std::cout << "Matched " << matched << " instruction(s)"
                   << (limit != 0 && matched == limit ? " (requested limit reached)" : " (end of supplied log)")
                   << ". This validates only the supplied trace, not the complete NES.\n";
+        // The trace does not compare memory; nestest records failures here.
+        std::cout << std::uppercase << std::hex << std::setfill('0')
+                  << "Result bytes: $02=" << std::setw(2) << static_cast<unsigned>(bus.read(0x0002))
+                  << " $03=" << std::setw(2) << static_cast<unsigned>(bus.read(0x0003)) << '\n';
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "Validation failed: " << error.what() << '\n';
