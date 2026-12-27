@@ -57,3 +57,53 @@ TEST_CASE(test_opcodes_outside_nestest_stay_unsupported) {
         REQUIRE(!Cpu6502::supports_opcode(opcode));
     }
 }
+
+TEST_CASE(test_lax_loads_a_and_x_and_sets_flags) {
+    Bus bus; Cpu6502 cpu(bus);
+    bus.write(0x0010, 0x80);
+    load_program(bus, cpu, {0xA7, 0x10});  // LAX $10
+    cpu.step();
+    REQUIRE(cpu.a() == 0x80);
+    REQUIRE(cpu.x() == 0x80);
+    REQUIRE(cpu.flag(StatusFlag::Negative));
+    REQUIRE(!cpu.flag(StatusFlag::Zero));
+    REQUIRE(cpu.cycles() == 3);
+}
+
+TEST_CASE(test_lax_indirect_y_adds_page_cross_cycle) {
+    Bus bus; Cpu6502 cpu(bus);
+    bus.write(0x0010, 0xFF); bus.write(0x0011, 0x02);
+    bus.write(0x0300, 0x00);
+    load_program(bus, cpu, {0xA0, 0x01, 0xB3, 0x10});  // LDY #1; LAX ($10),Y
+    cpu.step(); cpu.step();
+    REQUIRE(cpu.a() == 0x00);
+    REQUIRE(cpu.x() == 0x00);
+    REQUIRE(cpu.flag(StatusFlag::Zero));
+    REQUIRE(cpu.cycles() == 2 + 6);
+}
+
+TEST_CASE(test_sax_stores_a_and_x_without_changing_flags) {
+    Bus bus; Cpu6502 cpu(bus);
+    bus.write(0x0010, 0xFF);
+    load_program(bus, cpu, {0xA9, 0xF0, 0xA2, 0x0F, 0x87, 0x10});  // LDA; LDX; SAX $10
+    cpu.step(); cpu.step(); cpu.step();
+    REQUIRE(bus.read(0x0010) == 0x00);
+    REQUIRE(!cpu.flag(StatusFlag::Zero));
+    REQUIRE(!cpu.flag(StatusFlag::Negative));
+    REQUIRE(cpu.cycles() == 2 + 2 + 3);
+}
+
+TEST_CASE(test_lax_sax_opcodes_report_cycles) {
+    struct Case { u8 opcode; u64 cycles; };
+    const Case cases[] = {
+        {0xA3, 6}, {0xA7, 3}, {0xAF, 4}, {0xB3, 5}, {0xB7, 4}, {0xBF, 4},
+        {0x83, 6}, {0x87, 3}, {0x8F, 4}, {0x97, 4},
+    };
+    for (const auto& c : cases) {
+        Bus bus; Cpu6502 cpu(bus);
+        load_program(bus, cpu, {c.opcode, 0x00, 0x03});
+        REQUIRE(Cpu6502::supports_opcode(c.opcode));
+        cpu.step();
+        REQUIRE(cpu.cycles() == c.cycles);
+    }
+}
