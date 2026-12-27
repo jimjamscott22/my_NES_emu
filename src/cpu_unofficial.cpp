@@ -28,6 +28,64 @@ u8 Cpu6502::op_sax() {
     return 0;
 }
 
+u8 Cpu6502::do_slo(u8 v) {
+    const u8 result = do_asl(v);
+    a_ |= result;
+    update_zn(a_);
+    return result;
+}
+
+u8 Cpu6502::do_rla(u8 v) {
+    const u8 result = do_rol(v);
+    a_ &= result;
+    update_zn(a_);
+    return result;
+}
+
+u8 Cpu6502::do_sre(u8 v) {
+    const u8 result = do_lsr(v);
+    a_ ^= result;
+    update_zn(a_);
+    return result;
+}
+
+u8 Cpu6502::do_rra(u8 v) {
+    const u8 result = do_ror(v);
+    adc(result);  // uses the carry the rotate just produced
+    return result;
+}
+
+u8 Cpu6502::do_dcp(u8 v) {
+    const u8 result = static_cast<u8>(v - 1);
+    compare(a_, result);
+    return result;
+}
+
+u8 Cpu6502::do_isc(u8 v) {
+    const u8 result = static_cast<u8>(v + 1);
+    adc(static_cast<u8>(result ^ 0xFF));
+    return result;
+}
+
+// Cycle cost is fixed: no page-cross penalty, as for the official RMW opcodes.
+template <AddressingResult (Cpu6502::*Mode)(), u8 (Cpu6502::*Op)(u8)>
+u8 Cpu6502::op_rmw() {
+    const auto r = (this->*Mode)();
+    bus_->write(r.addr, (this->*Op)(r.value));
+    return 0;
+}
+
+template <u8 (Cpu6502::*Op)(u8)>
+void Cpu6502::add_rmw(std::array<Instruction, 256>& t, u8 base, const char* name) {
+    t[base + 0x03] = {name, 8, &Cpu6502::op_rmw<&Cpu6502::indexed_indirect, Op>};
+    t[base + 0x07] = {name, 5, &Cpu6502::op_rmw<&Cpu6502::zero_page, Op>};
+    t[base + 0x0F] = {name, 6, &Cpu6502::op_rmw<&Cpu6502::absolute, Op>};
+    t[base + 0x13] = {name, 8, &Cpu6502::op_rmw<&Cpu6502::indirect_indexed, Op>};
+    t[base + 0x17] = {name, 6, &Cpu6502::op_rmw<&Cpu6502::zero_page_x, Op>};
+    t[base + 0x1B] = {name, 7, &Cpu6502::op_rmw<&Cpu6502::absolute_y, Op>};
+    t[base + 0x1F] = {name, 7, &Cpu6502::op_rmw<&Cpu6502::absolute_x, Op>};
+}
+
 void Cpu6502::add_unofficial_opcodes(std::array<Instruction, 256>& t) {
     for (const u8 opcode : {0x1A, 0x3A, 0x5A, 0x7A, 0xDA, 0xFA}) {
         t[opcode] = {"NOP", 2, &Cpu6502::op_nop_implied};
@@ -59,4 +117,11 @@ void Cpu6502::add_unofficial_opcodes(std::array<Instruction, 256>& t) {
     t[0x87] = {"SAX ZP",     3, &Cpu6502::op_sax<&Cpu6502::zero_page>};
     t[0x8F] = {"SAX ABS",    4, &Cpu6502::op_sax<&Cpu6502::absolute>};
     t[0x97] = {"SAX ZP,Y",   4, &Cpu6502::op_sax<&Cpu6502::zero_page_y>};
+
+    add_rmw<&Cpu6502::do_slo>(t, 0x00, "SLO");
+    add_rmw<&Cpu6502::do_rla>(t, 0x20, "RLA");
+    add_rmw<&Cpu6502::do_sre>(t, 0x40, "SRE");
+    add_rmw<&Cpu6502::do_rra>(t, 0x60, "RRA");
+    add_rmw<&Cpu6502::do_dcp>(t, 0xC0, "DCP");
+    add_rmw<&Cpu6502::do_isc>(t, 0xE0, "ISC");
 }
