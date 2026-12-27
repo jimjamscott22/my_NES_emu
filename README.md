@@ -41,6 +41,10 @@ Implemented official opcodes with instruction-level cycle counting:
 - Flag operations and official `NOP`
 - Indexed and indirect addressing modes, including zero-page wrapping and the indirect-JMP wrap bug
 
+Implemented unofficial opcodes (the 76 that `nestest` uses): `NOP` variants,
+`SBC` `$EB`, `LAX`, `SAX`, `SLO`, `RLA`, `SRE`, `RRA`, `DCP` and `ISC`. The other
+29 are not implemented.
+
 Normal `cpu.step()` retains the placeholder NOP behavior for unimplemented
 opcodes; the trace validator rejects them before executing.
 
@@ -74,8 +78,9 @@ Validation ends at EOF or the requested limit. Success describes only the
 matched portion of the supplied log. A state mismatch, malformed/empty log,
 I/O error or unsupported opcode returns a nonzero exit code; mismatches
 include the line number and expected/actual state. The full standard log
-includes unofficial opcodes, so full-log success is **not yet expected**.
-A prefix ending before those instructions can be used to check official opcodes.
+(8,991 records) validates. After a successful run the CLI also prints the
+`nestest` result bytes at `$0002` and `$0003`; `00` in both means the ROM
+recorded no failures.
 
 The cartridge loader supports standard iNES mapper 0/NROM with 16/32 KiB
 PRG ROM and 8 KiB CHR ROM (or zero-initialized CHR RAM). It rejects NES 2.0,
@@ -98,8 +103,8 @@ build tools can build from a terminal. If `cmake` is unavailable, install
 CMake or enable **C++ CMake tools for Windows** in Visual Studio Installer.
 
 ## Next steps
-- Run local `nestest` reference validation and address any mismatches.
-- Implement unofficial CPU opcodes for full-log validation.
-- Add PPU/APU register behavior, interrupts, and system clocking.
-- Extend cartridge support beyond mapper 0.
-
+1. Bus and interrupt preparation: side-effect-aware reads, stores that do not
+   read their target, reset vector, NMI and IRQ.
+2. PPU registers and timing: `$2000`-`$2007`, VRAM, vblank and NMI.
+3. Rendering: background, sprites, then a window and controller input.
+4. APU and more mappers.

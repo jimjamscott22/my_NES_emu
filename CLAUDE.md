@@ -16,10 +16,11 @@ cmake --build build --target check   # alias for above
 
 | Path | Purpose |
 |------|---------|
-| `include/cpu.h`, `include/bus.h`, `include/types.h` | Public interfaces; `u8`/`u16`/`u64` type aliases live in `types.h` |
-| `src/cpu.cpp`, `src/bus.cpp` | Core implementation compiled into `nes_core` static library |
+| `include/cpu.h`, `include/bus.h`, `include/cartridge.h`, `include/validation.h`, `include/types.h` | Public interfaces; `u8`/`u16`/`u64` type aliases live in `types.h` |
+| `src/cpu.cpp`, `src/cpu_unofficial.cpp`, `src/bus.cpp`, `src/cartridge.cpp`, `src/validation.cpp` | CPU, unofficial opcodes, bus, mapper-0 loader and trace validator, compiled into `nes_core` |
 | `src/main.cpp` | `nes_emulator` executable entry point |
-| `tests/test_cpu.cpp` | CPU opcode tests |
+| `tests/test_cpu.cpp`, `tests/test_cpu_unofficial.cpp` | CPU opcode tests |
+| `tests/test_cartridge.cpp`, `tests/test_validation.cpp` | Cartridge/bus and trace validator tests |
 | `tests/test_framework.*` | Zero-dependency test harness (no external libs) |
 
 ## Code Style
