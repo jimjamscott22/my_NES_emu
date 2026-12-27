@@ -10,6 +10,7 @@ add_library(nes_core
     src/bus.cpp
     src/cartridge.cpp
     src/validation.cpp
+    src/cpu_unofficial.cpp
 )
 target_include_directories(nes_core PUBLIC include)
 
@@ -20,6 +21,7 @@ target_link_libraries(nes_emulator PRIVATE nes_core)
 
 add_executable(cpu_tests
     tests/test_cpu.cpp
+    tests/test_cpu_unofficial.cpp
     tests/test_cartridge.cpp
     tests/test_validation.cpp
     tests/test_framework.cpp

@@ -304,6 +304,11 @@ private:
     u8 op_brk();
     u8 op_rti();
 
+    // Unofficial opcodes (src/cpu_unofficial.cpp)
+    u8 op_nop_implied();
+    template <AddressingResult (Cpu6502::*Mode)()> u8 op_nop_read();
+
+    static void add_unofficial_opcodes(std::array<Instruction, 256>& table);
     static std::array<Instruction, 256> build_table();
     static const std::array<Instruction, 256> kInstructionTable;
 };

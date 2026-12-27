@@ -130,5 +130,5 @@ TEST_CASE(test_supported_opcode_query_distinguishes_official_nop) {
     REQUIRE(Cpu6502::supports_opcode(0xA9));
     REQUIRE(Cpu6502::supports_opcode(0x00));
     REQUIRE(!Cpu6502::supports_opcode(0x02));
-    REQUIRE(!Cpu6502::supports_opcode(0x1A));
+    REQUIRE(!Cpu6502::supports_opcode(0x82));
 }
