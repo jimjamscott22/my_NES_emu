@@ -45,8 +45,8 @@ Implemented unofficial opcodes (the 76 that `nestest` uses): `NOP` variants,
 `SBC` `$EB`, `LAX`, `SAX`, `SLO`, `RLA`, `SRE`, `RRA`, `DCP` and `ISC`. The other
 29 are not implemented.
 
-Normal `cpu.step()` retains the placeholder NOP behavior for unimplemented
-opcodes; the trace validator rejects them before executing.
+`cpu.step()` throws on an unimplemented opcode and leaves the CPU state
+unchanged; the trace validator rejects them before executing.
 
 Status flags and cycle accounting follow 6502 behavior (branch adds 1 when
 taken, another +1 on page crossing).

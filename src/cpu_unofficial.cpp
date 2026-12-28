@@ -4,7 +4,7 @@
 
 #include "bus.h"
 
-// Distinct from op_nop, which supports_opcode() treats as unimplemented.
+// Also the handler for the official NOP ($EA).
 u8 Cpu6502::op_nop_implied() { return 0; }
 
 // NOPs with an operand still read it; absolute,X pays the page-cross cycle.

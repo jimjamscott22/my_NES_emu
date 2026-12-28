@@ -105,7 +105,6 @@ private:
     void compare(u8 reg, u8 value);
 
     // opcode handlers return any extra cycles incurred (page crossings/branches)
-    u8 op_nop();
 
     // LDA
     u8 op_lda_imm();

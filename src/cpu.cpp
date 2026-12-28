@@ -2,6 +2,10 @@
 
 #include "bus.h"
 
+#include <iomanip>
+#include <sstream>
+#include <stdexcept>
+
 namespace {
 constexpr u8 kUnusedFlag = static_cast<u8>(StatusFlag::Unused);
 }
@@ -313,8 +317,6 @@ u8 Cpu6502::op_bit_abs() {
 // Opcode handlers
 // ---------------------------------------------------------------------------
 
-u8 Cpu6502::op_nop() { return 0; }
-
 // LDA
 u8 Cpu6502::op_lda_imm()  { auto r = immediate();        a_ = r.value; update_zn(a_); return 0; }
 u8 Cpu6502::op_lda_zp()   { auto r = zero_page();        a_ = r.value; update_zn(a_); return 0; }
@@ -506,7 +508,7 @@ u8 Cpu6502::op_sed() { set_flag(StatusFlag::Decimal, true);            return 0;
 std::array<Instruction, 256> Cpu6502::build_table() {
     std::array<Instruction, 256> t{};
     for (auto& inst : t) {
-        inst = {"NOP", 2, &Cpu6502::op_nop};
+        inst = {"???", 0, nullptr};  // unimplemented
     }
 
     // LDA
@@ -715,6 +717,8 @@ std::array<Instruction, 256> Cpu6502::build_table() {
     t[0xD8] = {"CLD", 2, &Cpu6502::op_cld};
     t[0xF8] = {"SED", 2, &Cpu6502::op_sed};
 
+    t[0xEA] = {"NOP", 2, &Cpu6502::op_nop_implied};
+
     add_unofficial_opcodes(t);
 
     return t;
@@ -724,10 +728,19 @@ const std::array<Instruction, 256> Cpu6502::kInstructionTable =
     Cpu6502::build_table();
 
 bool Cpu6502::supports_opcode(u8 opcode) {
-    return opcode == 0xEA || kInstructionTable[opcode].handler != &Cpu6502::op_nop;
+    return kInstructionTable[opcode].handler != nullptr;
 }
 
 void Cpu6502::step() {
+    const u8 next = bus_->peek(pc_);
+    if (!supports_opcode(next)) {
+        std::ostringstream message;
+        message << "Unsupported opcode $" << std::uppercase << std::hex << std::setfill('0')
+                << std::setw(2) << static_cast<unsigned>(next)
+                << " at $" << std::setw(4) << pc_;
+        throw std::runtime_error(message.str());
+    }
+
     u8 opcode = fetch8();
     const auto& inst = kInstructionTable[opcode];
 
