@@ -41,38 +41,60 @@ AddressingResult Cpu6502::immediate() {
     return {addr, bus_->read(addr), false};
 }
 
+EffectiveAddress Cpu6502::zero_page_addr() {
+    return {fetch8(), false};
+}
+
+EffectiveAddress Cpu6502::zero_page_x_addr() {
+    return {static_cast<u8>(fetch8() + x_), false};
+}
+
+EffectiveAddress Cpu6502::zero_page_y_addr() {
+    return {static_cast<u8>(fetch8() + y_), false};
+}
+
+EffectiveAddress Cpu6502::absolute_addr() {
+    return {fetch16(), false};
+}
+
+EffectiveAddress Cpu6502::absolute_x_addr() {
+    u16 base = fetch16();
+    u16 addr = static_cast<u16>(base + x_);
+    return {addr, (base & 0xFF00) != (addr & 0xFF00)};
+}
+
+EffectiveAddress Cpu6502::absolute_y_addr() {
+    u16 base = fetch16();
+    u16 addr = static_cast<u16>(base + y_);
+    return {addr, (base & 0xFF00) != (addr & 0xFF00)};
+}
+
+AddressingResult Cpu6502::read_operand(EffectiveAddress ea) {
+    return {ea.addr, bus_->read(ea.addr), ea.page_crossed};
+}
+
 AddressingResult Cpu6502::zero_page() {
-    u16 addr = fetch8();
-    return {addr, bus_->read(addr), false};
+    return read_operand(zero_page_addr());
 }
 
 AddressingResult Cpu6502::zero_page_x() {
-    u8 addr = static_cast<u8>(fetch8() + x_);
-    return {addr, bus_->read(addr), false};
+    return read_operand(zero_page_x_addr());
 }
 
 AddressingResult Cpu6502::zero_page_y() {
-    u8 addr = static_cast<u8>(fetch8() + y_);
-    return {addr, bus_->read(addr), false};
+    return read_operand(zero_page_y_addr());
 }
 
 AddressingResult Cpu6502::absolute() {
-    u16 addr = fetch16();
-    return {addr, bus_->read(addr), false};
+    return read_operand(absolute_addr());
 }
 
 AddressingResult Cpu6502::absolute_x() {
-    u16 base = fetch16();
-    u16 addr = static_cast<u16>(base + x_);
-    bool crossed = (base & 0xFF00) != (addr & 0xFF00);
-    return {addr, bus_->read(addr), crossed};
+    return read_operand(absolute_x_addr());
 }
 
 AddressingResult Cpu6502::absolute_y() {
-    u16 base = fetch16();
-    u16 addr = static_cast<u16>(base + y_);
-    bool crossed = (base & 0xFF00) != (addr & 0xFF00);
-    return {addr, bus_->read(addr), crossed};
+    return read_operand(absolute_y_addr());
 }
 
 AddressingResult Cpu6502::relative() {
@@ -91,20 +113,26 @@ AddressingResult Cpu6502::indirect() {
     return {addr, 0, false};
 }
 
-AddressingResult Cpu6502::indexed_indirect() {
+EffectiveAddress Cpu6502::indexed_indirect_addr() {
     // (zp,X): dereference zero-page pointer at (zp + X)
     u8 zp = static_cast<u8>(fetch8() + x_);
-    u16 addr = read16_zp(zp);
-    return {addr, bus_->read(addr), false};
+    return {read16_zp(zp), false};
 }
 
-AddressingResult Cpu6502::indirect_indexed() {
+EffectiveAddress Cpu6502::indirect_indexed_addr() {
     // (zp),Y: dereference zero-page pointer, then add Y
     u8 zp = fetch8();
     u16 base = read16_zp(zp);
     u16 addr = static_cast<u16>(base + y_);
-    bool crossed = (base & 0xFF00) != (addr & 0xFF00);
-    return {addr, bus_->read(addr), crossed};
+    return {addr, (base & 0xFF00) != (addr & 0xFF00)};
+}
+
+AddressingResult Cpu6502::indexed_indirect() {
+    return read_operand(indexed_indirect_addr());
+}
+
+AddressingResult Cpu6502::indirect_indexed() {
+    return read_operand(indirect_indexed_addr());
 }
 
 // ---------------------------------------------------------------------------
@@ -298,13 +326,13 @@ u8 Cpu6502::op_lda_indx() { auto r = indexed_indirect(); a_ = r.value; update_zn
 u8 Cpu6502::op_lda_indy() { auto r = indirect_indexed(); a_ = r.value; update_zn(a_); return r.page_crossed; }
 
 // STA — stores never incur a page-crossing penalty
-u8 Cpu6502::op_sta_zp()   { u16 addr = fetch8();                  bus_->write(addr, a_);    return 0; }
-u8 Cpu6502::op_sta_zpx()  { auto r = zero_page_x();               bus_->write(r.addr, a_);  return 0; }
-u8 Cpu6502::op_sta_abs()  { u16 addr = fetch16();                  bus_->write(addr, a_);    return 0; }
-u8 Cpu6502::op_sta_absx() { auto r = absolute_x();                bus_->write(r.addr, a_);  return 0; }
-u8 Cpu6502::op_sta_absy() { auto r = absolute_y();                bus_->write(r.addr, a_);  return 0; }
-u8 Cpu6502::op_sta_indx() { auto r = indexed_indirect();          bus_->write(r.addr, a_);  return 0; }
-u8 Cpu6502::op_sta_indy() { auto r = indirect_indexed();          bus_->write(r.addr, a_);  return 0; }
+u8 Cpu6502::op_sta_zp()     { bus_->write(zero_page_addr().addr, a_); return 0; }
+u8 Cpu6502::op_sta_zpx()    { bus_->write(zero_page_x_addr().addr, a_); return 0; }
+u8 Cpu6502::op_sta_abs()    { bus_->write(absolute_addr().addr, a_); return 0; }
+u8 Cpu6502::op_sta_absx()   { bus_->write(absolute_x_addr().addr, a_); return 0; }
+u8 Cpu6502::op_sta_absy()   { bus_->write(absolute_y_addr().addr, a_); return 0; }
+u8 Cpu6502::op_sta_indx()   { bus_->write(indexed_indirect_addr().addr, a_); return 0; }
+u8 Cpu6502::op_sta_indy()   { bus_->write(indirect_indexed_addr().addr, a_); return 0; }
 
 // LDX
 u8 Cpu6502::op_ldx_imm()  { auto r = immediate();   x_ = r.value; update_zn(x_); return 0; }
@@ -321,14 +349,14 @@ u8 Cpu6502::op_ldy_abs()  { auto r = absolute();    y_ = r.value; update_zn(y_);
 u8 Cpu6502::op_ldy_absx() { auto r = absolute_x();  y_ = r.value; update_zn(y_); return r.page_crossed; }
 
 // STX
-u8 Cpu6502::op_stx_zp()   { u16 addr = fetch8();            bus_->write(addr, x_);   return 0; }
-u8 Cpu6502::op_stx_abs()  { u16 addr = fetch16();           bus_->write(addr, x_);   return 0; }
-u8 Cpu6502::op_stx_zpy()  { auto r = zero_page_y();         bus_->write(r.addr, x_); return 0; }
+u8 Cpu6502::op_stx_zp()     { bus_->write(zero_page_addr().addr, x_); return 0; }
+u8 Cpu6502::op_stx_abs()    { bus_->write(absolute_addr().addr, x_); return 0; }
+u8 Cpu6502::op_stx_zpy()    { bus_->write(zero_page_y_addr().addr, x_); return 0; }
 
 // STY
-u8 Cpu6502::op_sty_zp()   { u16 addr = fetch8();            bus_->write(addr, y_);   return 0; }
-u8 Cpu6502::op_sty_abs()  { u16 addr = fetch16();           bus_->write(addr, y_);   return 0; }
-u8 Cpu6502::op_sty_zpx()  { auto r = zero_page_x();         bus_->write(r.addr, y_); return 0; }
+u8 Cpu6502::op_sty_zp()     { bus_->write(zero_page_addr().addr, y_); return 0; }
+u8 Cpu6502::op_sty_abs()    { bus_->write(absolute_addr().addr, y_); return 0; }
+u8 Cpu6502::op_sty_zpx()    { bus_->write(zero_page_x_addr().addr, y_); return 0; }
 
 // ADC
 u8 Cpu6502::op_adc_imm()  { auto r = immediate();        return adc(r.value); }

@@ -53,3 +53,23 @@ TEST_CASE(test_validation_peeks_the_opcode) {
     REQUIRE(validate_trace(cpu, bus, log) == 1);
     REQUIRE(ppu.reads == 1);  // the CPU's own fetch only
 }
+
+TEST_CASE(test_stores_do_not_read_their_target) {
+    const std::vector<std::vector<u8>> programs{
+        {0x8D, 0x07, 0x20}, {0x9D, 0x07, 0x20}, {0x99, 0x07, 0x20},  // STA abs; abs,X; abs,Y
+        {0x81, 0x10}, {0x91, 0x10},                                  // STA (zp,X); (zp),Y
+        {0x8E, 0x07, 0x20}, {0x8C, 0x07, 0x20},                      // STX abs; STY abs
+        {0x83, 0x10}, {0x8F, 0x07, 0x20},                            // SAX (zp,X); abs
+    };
+    for (const auto& program : programs) {
+        Bus bus; Cpu6502 cpu(bus); RecordingDevice ppu;
+        bus.attach_ppu(ppu);
+        bus.write(0x0010, 0x07); bus.write(0x0011, 0x20);  // pointer to $2007
+        bus.load(program, 0x0200);
+        cpu.reset(0x0200);
+        cpu.step();
+        REQUIRE(ppu.reads == 0);
+        REQUIRE(ppu.writes.size() == 1);
+        REQUIRE(ppu.writes[0].first == 7);
+    }
+}

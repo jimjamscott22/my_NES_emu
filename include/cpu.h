@@ -24,6 +24,11 @@ struct Instruction {
     u8 (Cpu6502::*handler)();
 };
 
+struct EffectiveAddress {
+    u16 addr;
+    bool page_crossed;
+};
+
 struct AddressingResult {
     u16 addr;
     u8 value;
@@ -64,6 +69,18 @@ private:
     u8 fetch8();
     u16 fetch16();
     u16 read16_zp(u8 zp_addr);  // zero-page 16-bit read; high byte wraps within page
+
+    // Effective address only: stores use these so the target is never read.
+    EffectiveAddress zero_page_addr();
+    EffectiveAddress zero_page_x_addr();
+    EffectiveAddress zero_page_y_addr();
+    EffectiveAddress absolute_addr();
+    EffectiveAddress absolute_x_addr();
+    EffectiveAddress absolute_y_addr();
+    EffectiveAddress indexed_indirect_addr();   // (zp,X)
+    EffectiveAddress indirect_indexed_addr();   // (zp),Y
+
+    AddressingResult read_operand(EffectiveAddress ea);
 
     // Addressing modes — each returns {effective_addr, value_at_addr, page_crossed}
     AddressingResult immediate();
@@ -308,7 +325,7 @@ private:
     u8 op_nop_implied();
     template <AddressingResult (Cpu6502::*Mode)()> u8 op_nop_read();
     template <AddressingResult (Cpu6502::*Mode)()> u8 op_lax();
-    template <AddressingResult (Cpu6502::*Mode)()> u8 op_sax();
+    template <EffectiveAddress (Cpu6502::*Mode)()> u8 op_sax();
 
     // Read-modify-write combos: each takes the memory value, updates A and
     // flags, and returns the value to write back.
