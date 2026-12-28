@@ -8,13 +8,17 @@
 
 namespace {
 constexpr u8 kUnusedFlag = static_cast<u8>(StatusFlag::Unused);
+constexpr u16 kNmiVector = 0xFFFA;
+constexpr u16 kResetVector = 0xFFFC;
+constexpr u16 kIrqVector = 0xFFFE;
+constexpr u8 kInterruptCycles = 7;
 }
 
 Cpu6502::Cpu6502(Bus& bus) : bus_(&bus) {}
 
 void Cpu6502::reset() {
-    u16 lo = bus_->read(0xFFFC);
-    u16 hi = bus_->read(0xFFFD);
+    u16 lo = bus_->read(kResetVector);
+    u16 hi = bus_->read(kResetVector + 1);
     reset(static_cast<u16>((hi << 8) | lo));
 }
 
@@ -23,6 +27,7 @@ void Cpu6502::reset(u16 start_address) {
     sp_ = 0xFD;
     status_ = static_cast<u8>(StatusFlag::InterruptDisable) | kUnusedFlag;
     cycles_ = 0;
+    nmi_pending_ = false;
     pc_ = start_address;
 }
 
@@ -170,6 +175,17 @@ void Cpu6502::push(u8 value) {
 u8 Cpu6502::pop() {
     ++sp_;
     return bus_->read(static_cast<u16>(0x0100 | sp_));
+}
+
+void Cpu6502::service_interrupt(u16 vector, bool from_brk) {
+    push(static_cast<u8>(pc_ >> 8));
+    push(static_cast<u8>(pc_ & 0xFF));
+    const u8 break_flag = from_brk ? static_cast<u8>(StatusFlag::Break) : 0;
+    push(status_ | break_flag | kUnusedFlag);
+    set_flag(StatusFlag::InterruptDisable, true);
+    u16 lo = bus_->read(vector);
+    u16 hi = bus_->read(static_cast<u16>(vector + 1));
+    pc_ = static_cast<u16>((hi << 8) | lo);
 }
 
 u8 Cpu6502::adc(u8 value) {
@@ -473,13 +489,7 @@ u8 Cpu6502::op_rts() {
 u8 Cpu6502::op_brk() {
     // Consume padding byte; return address pushed is PC+1 (one past the padding byte)
     ++pc_;
-    push(static_cast<u8>(pc_ >> 8));
-    push(static_cast<u8>(pc_ & 0xFF));
-    push(status_ | static_cast<u8>(StatusFlag::Break) | kUnusedFlag);
-    set_flag(StatusFlag::InterruptDisable, true);
-    u16 lo = bus_->read(0xFFFE);
-    u16 hi = bus_->read(0xFFFF);
-    pc_ = static_cast<u16>((hi << 8) | lo);
+    service_interrupt(kIrqVector, true);
     return 0;
 }
 
@@ -738,6 +748,15 @@ bool Cpu6502::supports_opcode(u8 opcode) {
 }
 
 void Cpu6502::step() {
+    const bool irq = irq_line_ && !flag(StatusFlag::InterruptDisable);
+    if (nmi_pending_ || irq) {
+        const u16 vector = nmi_pending_ ? kNmiVector : kIrqVector;
+        nmi_pending_ = false;
+        service_interrupt(vector, false);
+        cycles_ += kInterruptCycles;
+        return;
+    }
+
     const u8 next = bus_->peek(pc_);
     if (!supports_opcode(next)) {
         std::ostringstream message;

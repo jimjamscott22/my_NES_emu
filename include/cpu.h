@@ -44,7 +44,13 @@ public:
     void reset();
     // The same, but starting at a given address (tests, nestest's $C000).
     void reset(u16 start_address);
+    // Runs one instruction, or services one pending interrupt instead.
+    // Throws std::runtime_error on an unimplemented opcode, changing nothing.
     void step();
+    // NMI is edge-triggered: serviced once per call.
+    void trigger_nmi() { nmi_pending_ = true; }
+    // IRQ is level-triggered: serviced while asserted and I is clear.
+    void set_irq_line(bool asserted) { irq_line_ = asserted; }
     static bool supports_opcode(u8 opcode);
 
     u64 cycles() const { return cycles_; }
@@ -67,6 +73,8 @@ private:
                static_cast<u8>(StatusFlag::InterruptDisable)};
     u16 pc_{0};
     u64 cycles_{0};
+    bool nmi_pending_{false};
+    bool irq_line_{false};  // driven by devices, so reset leaves it alone
 
     u8 fetch8();
     u16 fetch16();
@@ -101,6 +109,8 @@ private:
     void update_zn(u8 value);
     void push(u8 value);
     u8 pop();
+    // Pushes PC and status, sets I and jumps through `vector`. Adds no cycles.
+    void service_interrupt(u16 vector, bool from_brk);
 
     u8 adc(u8 value);
     u8 branch_if(bool condition);
