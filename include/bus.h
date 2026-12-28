@@ -10,8 +10,8 @@
 #include "types.h"
 
 // Flat memory for CPU unit tests; inserting a cartridge enables NES RAM mirroring
-// and mapper-0 PRG ROM. APU registers, and PPU
-// registers until a device is attached, remain placeholders.
+// and mapper-0 PRG ROM. APU registers, and PPU registers until a device is
+// attached, remain placeholders.
 class Bus {
 public:
     Bus();

@@ -350,13 +350,13 @@ u8 Cpu6502::op_lda_indx() { auto r = indexed_indirect(); a_ = r.value; update_zn
 u8 Cpu6502::op_lda_indy() { auto r = indirect_indexed(); a_ = r.value; update_zn(a_); return r.page_crossed; }
 
 // STA — stores never incur a page-crossing penalty
-u8 Cpu6502::op_sta_zp()     { bus_->write(zero_page_addr().addr, a_); return 0; }
-u8 Cpu6502::op_sta_zpx()    { bus_->write(zero_page_x_addr().addr, a_); return 0; }
-u8 Cpu6502::op_sta_abs()    { bus_->write(absolute_addr().addr, a_); return 0; }
-u8 Cpu6502::op_sta_absx()   { bus_->write(absolute_x_addr().addr, a_); return 0; }
-u8 Cpu6502::op_sta_absy()   { bus_->write(absolute_y_addr().addr, a_); return 0; }
-u8 Cpu6502::op_sta_indx()   { bus_->write(indexed_indirect_addr().addr, a_); return 0; }
-u8 Cpu6502::op_sta_indy()   { bus_->write(indirect_indexed_addr().addr, a_); return 0; }
+u8 Cpu6502::op_sta_zp()   { bus_->write(zero_page_addr().addr, a_); return 0; }
+u8 Cpu6502::op_sta_zpx()  { bus_->write(zero_page_x_addr().addr, a_); return 0; }
+u8 Cpu6502::op_sta_abs()  { bus_->write(absolute_addr().addr, a_); return 0; }
+u8 Cpu6502::op_sta_absx() { bus_->write(absolute_x_addr().addr, a_); return 0; }
+u8 Cpu6502::op_sta_absy() { bus_->write(absolute_y_addr().addr, a_); return 0; }
+u8 Cpu6502::op_sta_indx() { bus_->write(indexed_indirect_addr().addr, a_); return 0; }
+u8 Cpu6502::op_sta_indy() { bus_->write(indirect_indexed_addr().addr, a_); return 0; }
 
 // LDX
 u8 Cpu6502::op_ldx_imm()  { auto r = immediate();   x_ = r.value; update_zn(x_); return 0; }
@@ -373,14 +373,14 @@ u8 Cpu6502::op_ldy_abs()  { auto r = absolute();    y_ = r.value; update_zn(y_);
 u8 Cpu6502::op_ldy_absx() { auto r = absolute_x();  y_ = r.value; update_zn(y_); return r.page_crossed; }
 
 // STX
-u8 Cpu6502::op_stx_zp()     { bus_->write(zero_page_addr().addr, x_); return 0; }
-u8 Cpu6502::op_stx_abs()    { bus_->write(absolute_addr().addr, x_); return 0; }
-u8 Cpu6502::op_stx_zpy()    { bus_->write(zero_page_y_addr().addr, x_); return 0; }
+u8 Cpu6502::op_stx_zp()   { bus_->write(zero_page_addr().addr, x_); return 0; }
+u8 Cpu6502::op_stx_abs()  { bus_->write(absolute_addr().addr, x_); return 0; }
+u8 Cpu6502::op_stx_zpy()  { bus_->write(zero_page_y_addr().addr, x_); return 0; }
 
 // STY
-u8 Cpu6502::op_sty_zp()     { bus_->write(zero_page_addr().addr, y_); return 0; }
-u8 Cpu6502::op_sty_abs()    { bus_->write(absolute_addr().addr, y_); return 0; }
-u8 Cpu6502::op_sty_zpx()    { bus_->write(zero_page_x_addr().addr, y_); return 0; }
+u8 Cpu6502::op_sty_zp()   { bus_->write(zero_page_addr().addr, y_); return 0; }
+u8 Cpu6502::op_sty_abs()  { bus_->write(absolute_addr().addr, y_); return 0; }
+u8 Cpu6502::op_sty_zpx()  { bus_->write(zero_page_x_addr().addr, y_); return 0; }
 
 // ADC
 u8 Cpu6502::op_adc_imm()  { auto r = immediate();        return adc(r.value); }
