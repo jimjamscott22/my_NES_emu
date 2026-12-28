@@ -39,9 +39,11 @@ class Cpu6502 {
 public:
     explicit Cpu6502(Bus& bus);
 
-    // Reset registers and cycle counter. Default PC is 0xC000, which is the
-    // entry point used by the common nestest ROM. Override as needed.
-    void reset(u16 start_vector = 0xC000);
+    // Power-on reset: registers and cycle counter, then PC from the reset
+    // vector at $FFFC/$FFFD.
+    void reset();
+    // The same, but starting at a given address (tests, nestest's $C000).
+    void reset(u16 start_address);
     void step();
     static bool supports_opcode(u8 opcode);
 

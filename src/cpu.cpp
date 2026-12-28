@@ -12,12 +12,18 @@ constexpr u8 kUnusedFlag = static_cast<u8>(StatusFlag::Unused);
 
 Cpu6502::Cpu6502(Bus& bus) : bus_(&bus) {}
 
-void Cpu6502::reset(u16 start_vector) {
+void Cpu6502::reset() {
+    u16 lo = bus_->read(0xFFFC);
+    u16 hi = bus_->read(0xFFFD);
+    reset(static_cast<u16>((hi << 8) | lo));
+}
+
+void Cpu6502::reset(u16 start_address) {
     a_ = x_ = y_ = 0;
     sp_ = 0xFD;
     status_ = static_cast<u8>(StatusFlag::InterruptDisable) | kUnusedFlag;
     cycles_ = 0;
-    pc_ = start_vector;
+    pc_ = start_address;
 }
 
 u8 Cpu6502::fetch8() {
