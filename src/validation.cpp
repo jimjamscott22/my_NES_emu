@@ -132,7 +132,7 @@ std::size_t validate_trace(Cpu6502& cpu, const Bus& bus, std::istream& log,
         if (!(expected == actual)) {
             fail(matched + 1, "state mismatch", format_state(expected), actual);
         }
-        const u8 opcode = bus.read(cpu.pc());
+        const u8 opcode = bus.peek(cpu.pc());
         if (!Cpu6502::supports_opcode(opcode)) {
             std::ostringstream reason;
             reason << "unsupported opcode $" << std::uppercase << std::hex

@@ -24,6 +24,8 @@ add_executable(cpu_tests
     tests/test_cpu_unofficial.cpp
     tests/test_cartridge.cpp
     tests/test_validation.cpp
+    tests/test_bus.cpp
+    tests/test_interrupts.cpp
     tests/test_framework.cpp
 )
 target_include_directories(cpu_tests PRIVATE include tests)

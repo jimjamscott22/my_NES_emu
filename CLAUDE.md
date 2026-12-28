@@ -16,7 +16,7 @@ cmake --build build --target check   # alias for above
 
 | Path | Purpose |
 |------|---------|
-| `include/cpu.h`, `include/bus.h`, `include/cartridge.h`, `include/validation.h`, `include/types.h` | Public interfaces; `u8`/`u16`/`u64` type aliases live in `types.h` |
+| `include/cpu.h`, `include/bus.h`, `include/cartridge.h`, `include/validation.h`, `include/io_device.h`, `include/types.h` | Public interfaces; `u8`/`u16`/`u64` type aliases live in `types.h` |
 | `src/cpu.cpp`, `src/cpu_unofficial.cpp`, `src/bus.cpp`, `src/cartridge.cpp`, `src/validation.cpp` | CPU, unofficial opcodes, bus, mapper-0 loader and trace validator, compiled into `nes_core` |
 | `src/main.cpp` | `nes_emulator` executable entry point |
 | `tests/test_cpu.cpp`, `tests/test_cpu_unofficial.cpp` | CPU opcode tests |
@@ -46,7 +46,7 @@ Cover flags, page crossings, branch behavior, and cycle totals for every opcode.
 
 ## Gotchas
 
-- `cpu.reset()` defaults PC to `0xC000` (nestest ROM entry). Override: `cpu.reset(0x0200)`.
+- `cpu.reset()` reads PC from the reset vector at `$FFFC`. Tests pass a start address: `cpu.reset(0x0200)`; the nestest entry is `0xC000`.
 - Do not commit build artifacts — `build/` is gitignored.
 - Do not commit copyrighted ROMs; document local test ROM paths in comments instead.
 

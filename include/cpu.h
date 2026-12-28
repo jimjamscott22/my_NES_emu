@@ -24,6 +24,11 @@ struct Instruction {
     u8 (Cpu6502::*handler)();
 };
 
+struct EffectiveAddress {
+    u16 addr;
+    bool page_crossed;
+};
+
 struct AddressingResult {
     u16 addr;
     u8 value;
@@ -34,10 +39,18 @@ class Cpu6502 {
 public:
     explicit Cpu6502(Bus& bus);
 
-    // Reset registers and cycle counter. Default PC is 0xC000, which is the
-    // entry point used by the common nestest ROM. Override as needed.
-    void reset(u16 start_vector = 0xC000);
+    // Power-on reset: registers and cycle counter, then PC from the reset
+    // vector at $FFFC/$FFFD.
+    void reset();
+    // The same, but starting at a given address (tests, nestest's $C000).
+    void reset(u16 start_address);
+    // Runs one instruction, or services one pending interrupt instead.
+    // Throws std::runtime_error on an unimplemented opcode, changing nothing.
     void step();
+    // NMI is edge-triggered: serviced once per call.
+    void trigger_nmi() { nmi_pending_ = true; }
+    // IRQ is level-triggered: serviced while asserted and I is clear.
+    void set_irq_line(bool asserted) { irq_line_ = asserted; }
     static bool supports_opcode(u8 opcode);
 
     u64 cycles() const { return cycles_; }
@@ -60,10 +73,24 @@ private:
                static_cast<u8>(StatusFlag::InterruptDisable)};
     u16 pc_{0};
     u64 cycles_{0};
+    bool nmi_pending_{false};
+    bool irq_line_{false};  // driven by devices, so reset leaves it alone
 
     u8 fetch8();
     u16 fetch16();
     u16 read16_zp(u8 zp_addr);  // zero-page 16-bit read; high byte wraps within page
+
+    // Effective address only: stores use these so the target is never read.
+    EffectiveAddress zero_page_addr();
+    EffectiveAddress zero_page_x_addr();
+    EffectiveAddress zero_page_y_addr();
+    EffectiveAddress absolute_addr();
+    EffectiveAddress absolute_x_addr();
+    EffectiveAddress absolute_y_addr();
+    EffectiveAddress indexed_indirect_addr();   // (zp,X)
+    EffectiveAddress indirect_indexed_addr();   // (zp),Y
+
+    AddressingResult read_operand(EffectiveAddress ea);
 
     // Addressing modes — each returns {effective_addr, value_at_addr, page_crossed}
     AddressingResult immediate();
@@ -82,14 +109,14 @@ private:
     void update_zn(u8 value);
     void push(u8 value);
     u8 pop();
+    // Pushes PC and status, sets I and jumps through `vector`. Adds no cycles.
+    void service_interrupt(u16 vector, bool from_brk);
 
     u8 adc(u8 value);
     u8 branch_if(bool condition);
     void compare(u8 reg, u8 value);
 
     // opcode handlers return any extra cycles incurred (page crossings/branches)
-    u8 op_nop();
-
     // LDA
     u8 op_lda_imm();
     u8 op_lda_zp();
@@ -308,7 +335,7 @@ private:
     u8 op_nop_implied();
     template <AddressingResult (Cpu6502::*Mode)()> u8 op_nop_read();
     template <AddressingResult (Cpu6502::*Mode)()> u8 op_lax();
-    template <AddressingResult (Cpu6502::*Mode)()> u8 op_sax();
+    template <EffectiveAddress (Cpu6502::*Mode)()> u8 op_sax();
 
     // Read-modify-write combos: each takes the memory value, updates A and
     // flags, and returns the value to write back.

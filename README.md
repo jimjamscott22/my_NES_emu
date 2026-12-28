@@ -13,7 +13,7 @@ understand how each subsystem works while you build it up incrementally.
   zero; swap in your preferred framework later if desired.
 
 ## Layout
-- `include/` public headers (`cpu.h`, `bus.h`, `cartridge.h`, `validation.h`, `types.h`)
+- `include/` public headers (`cpu.h`, `bus.h`, `cartridge.h`, `validation.h`, `io_device.h`, `types.h`)
 - `src/` CPU, bus, mapper-0 cartridge loader, trace validator, and CLI
 - `tests/` self-contained test runner and opcode tests
 - `roms/` (create later) place test ROMs like `nestest.nes`
@@ -45,8 +45,14 @@ Implemented unofficial opcodes (the 76 that `nestest` uses): `NOP` variants,
 `SBC` `$EB`, `LAX`, `SAX`, `SLO`, `RLA`, `SRE`, `RRA`, `DCP` and `ISC`. The other
 29 are not implemented.
 
-Normal `cpu.step()` retains the placeholder NOP behavior for unimplemented
-opcodes; the trace validator rejects them before executing.
+`cpu.step()` throws on an unimplemented opcode and leaves the CPU state
+unchanged; the trace validator rejects them before executing.
+
+The CPU starts from the reset vector (`reset()`) or a given address, and takes
+NMI (`trigger_nmi()`) and IRQ (`set_irq_line()`) between instructions. A PPU can
+be attached to the bus at `$2000`-`$3FFF` through `IoDevice`; `peek()` reads
+without side effects, and store instructions never read their target. Dummy
+reads and writes and the finer interrupt timing quirks are not emulated.
 
 Status flags and cycle accounting follow 6502 behavior (branch adds 1 when
 taken, another +1 on page crossing).
@@ -103,8 +109,6 @@ build tools can build from a terminal. If `cmake` is unavailable, install
 CMake or enable **C++ CMake tools for Windows** in Visual Studio Installer.
 
 ## Next steps
-1. Bus and interrupt preparation: side-effect-aware reads, stores that do not
-   read their target, reset vector, NMI and IRQ.
-2. PPU registers and timing: `$2000`-`$2007`, VRAM, vblank and NMI.
-3. Rendering: background, sprites, then a window and controller input.
-4. APU and more mappers.
+1. PPU registers and timing: `$2000`-`$2007`, VRAM, vblank and NMI.
+2. Rendering: background, sprites, then a window and controller input.
+3. APU and more mappers.

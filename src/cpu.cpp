@@ -2,18 +2,33 @@
 
 #include "bus.h"
 
+#include <iomanip>
+#include <sstream>
+#include <stdexcept>
+
 namespace {
 constexpr u8 kUnusedFlag = static_cast<u8>(StatusFlag::Unused);
+constexpr u16 kNmiVector = 0xFFFA;
+constexpr u16 kResetVector = 0xFFFC;
+constexpr u16 kIrqVector = 0xFFFE;
+constexpr u8 kInterruptCycles = 7;
 }
 
 Cpu6502::Cpu6502(Bus& bus) : bus_(&bus) {}
 
-void Cpu6502::reset(u16 start_vector) {
+void Cpu6502::reset() {
+    u16 lo = bus_->read(kResetVector);
+    u16 hi = bus_->read(kResetVector + 1);
+    reset(static_cast<u16>((hi << 8) | lo));
+}
+
+void Cpu6502::reset(u16 start_address) {
     a_ = x_ = y_ = 0;
     sp_ = 0xFD;
     status_ = static_cast<u8>(StatusFlag::InterruptDisable) | kUnusedFlag;
     cycles_ = 0;
-    pc_ = start_vector;
+    nmi_pending_ = false;
+    pc_ = start_address;
 }
 
 u8 Cpu6502::fetch8() {
@@ -41,38 +56,60 @@ AddressingResult Cpu6502::immediate() {
     return {addr, bus_->read(addr), false};
 }
 
+EffectiveAddress Cpu6502::zero_page_addr() {
+    return {fetch8(), false};
+}
+
+EffectiveAddress Cpu6502::zero_page_x_addr() {
+    return {static_cast<u8>(fetch8() + x_), false};
+}
+
+EffectiveAddress Cpu6502::zero_page_y_addr() {
+    return {static_cast<u8>(fetch8() + y_), false};
+}
+
+EffectiveAddress Cpu6502::absolute_addr() {
+    return {fetch16(), false};
+}
+
+EffectiveAddress Cpu6502::absolute_x_addr() {
+    u16 base = fetch16();
+    u16 addr = static_cast<u16>(base + x_);
+    return {addr, (base & 0xFF00) != (addr & 0xFF00)};
+}
+
+EffectiveAddress Cpu6502::absolute_y_addr() {
+    u16 base = fetch16();
+    u16 addr = static_cast<u16>(base + y_);
+    return {addr, (base & 0xFF00) != (addr & 0xFF00)};
+}
+
+AddressingResult Cpu6502::read_operand(EffectiveAddress ea) {
+    return {ea.addr, bus_->read(ea.addr), ea.page_crossed};
+}
+
 AddressingResult Cpu6502::zero_page() {
-    u16 addr = fetch8();
-    return {addr, bus_->read(addr), false};
+    return read_operand(zero_page_addr());
 }
 
 AddressingResult Cpu6502::zero_page_x() {
-    u8 addr = static_cast<u8>(fetch8() + x_);
-    return {addr, bus_->read(addr), false};
+    return read_operand(zero_page_x_addr());
 }
 
 AddressingResult Cpu6502::zero_page_y() {
-    u8 addr = static_cast<u8>(fetch8() + y_);
-    return {addr, bus_->read(addr), false};
+    return read_operand(zero_page_y_addr());
 }
 
 AddressingResult Cpu6502::absolute() {
-    u16 addr = fetch16();
-    return {addr, bus_->read(addr), false};
+    return read_operand(absolute_addr());
 }
 
 AddressingResult Cpu6502::absolute_x() {
-    u16 base = fetch16();
-    u16 addr = static_cast<u16>(base + x_);
-    bool crossed = (base & 0xFF00) != (addr & 0xFF00);
-    return {addr, bus_->read(addr), crossed};
+    return read_operand(absolute_x_addr());
 }
 
 AddressingResult Cpu6502::absolute_y() {
-    u16 base = fetch16();
-    u16 addr = static_cast<u16>(base + y_);
-    bool crossed = (base & 0xFF00) != (addr & 0xFF00);
-    return {addr, bus_->read(addr), crossed};
+    return read_operand(absolute_y_addr());
 }
 
 AddressingResult Cpu6502::relative() {
@@ -91,20 +128,26 @@ AddressingResult Cpu6502::indirect() {
     return {addr, 0, false};
 }
 
-AddressingResult Cpu6502::indexed_indirect() {
+EffectiveAddress Cpu6502::indexed_indirect_addr() {
     // (zp,X): dereference zero-page pointer at (zp + X)
     u8 zp = static_cast<u8>(fetch8() + x_);
-    u16 addr = read16_zp(zp);
-    return {addr, bus_->read(addr), false};
+    return {read16_zp(zp), false};
 }
 
-AddressingResult Cpu6502::indirect_indexed() {
+EffectiveAddress Cpu6502::indirect_indexed_addr() {
     // (zp),Y: dereference zero-page pointer, then add Y
     u8 zp = fetch8();
     u16 base = read16_zp(zp);
     u16 addr = static_cast<u16>(base + y_);
-    bool crossed = (base & 0xFF00) != (addr & 0xFF00);
-    return {addr, bus_->read(addr), crossed};
+    return {addr, (base & 0xFF00) != (addr & 0xFF00)};
+}
+
+AddressingResult Cpu6502::indexed_indirect() {
+    return read_operand(indexed_indirect_addr());
+}
+
+AddressingResult Cpu6502::indirect_indexed() {
+    return read_operand(indirect_indexed_addr());
 }
 
 // ---------------------------------------------------------------------------
@@ -132,6 +175,17 @@ void Cpu6502::push(u8 value) {
 u8 Cpu6502::pop() {
     ++sp_;
     return bus_->read(static_cast<u16>(0x0100 | sp_));
+}
+
+void Cpu6502::service_interrupt(u16 vector, bool from_brk) {
+    push(static_cast<u8>(pc_ >> 8));
+    push(static_cast<u8>(pc_ & 0xFF));
+    const u8 break_flag = from_brk ? static_cast<u8>(StatusFlag::Break) : 0;
+    push(status_ | break_flag | kUnusedFlag);
+    set_flag(StatusFlag::InterruptDisable, true);
+    u16 lo = bus_->read(vector);
+    u16 hi = bus_->read(static_cast<u16>(vector + 1));
+    pc_ = static_cast<u16>((hi << 8) | lo);
 }
 
 u8 Cpu6502::adc(u8 value) {
@@ -285,8 +339,6 @@ u8 Cpu6502::op_bit_abs() {
 // Opcode handlers
 // ---------------------------------------------------------------------------
 
-u8 Cpu6502::op_nop() { return 0; }
-
 // LDA
 u8 Cpu6502::op_lda_imm()  { auto r = immediate();        a_ = r.value; update_zn(a_); return 0; }
 u8 Cpu6502::op_lda_zp()   { auto r = zero_page();        a_ = r.value; update_zn(a_); return 0; }
@@ -298,13 +350,13 @@ u8 Cpu6502::op_lda_indx() { auto r = indexed_indirect(); a_ = r.value; update_zn
 u8 Cpu6502::op_lda_indy() { auto r = indirect_indexed(); a_ = r.value; update_zn(a_); return r.page_crossed; }
 
 // STA — stores never incur a page-crossing penalty
-u8 Cpu6502::op_sta_zp()   { u16 addr = fetch8();                  bus_->write(addr, a_);    return 0; }
-u8 Cpu6502::op_sta_zpx()  { auto r = zero_page_x();               bus_->write(r.addr, a_);  return 0; }
-u8 Cpu6502::op_sta_abs()  { u16 addr = fetch16();                  bus_->write(addr, a_);    return 0; }
-u8 Cpu6502::op_sta_absx() { auto r = absolute_x();                bus_->write(r.addr, a_);  return 0; }
-u8 Cpu6502::op_sta_absy() { auto r = absolute_y();                bus_->write(r.addr, a_);  return 0; }
-u8 Cpu6502::op_sta_indx() { auto r = indexed_indirect();          bus_->write(r.addr, a_);  return 0; }
-u8 Cpu6502::op_sta_indy() { auto r = indirect_indexed();          bus_->write(r.addr, a_);  return 0; }
+u8 Cpu6502::op_sta_zp()   { bus_->write(zero_page_addr().addr, a_); return 0; }
+u8 Cpu6502::op_sta_zpx()  { bus_->write(zero_page_x_addr().addr, a_); return 0; }
+u8 Cpu6502::op_sta_abs()  { bus_->write(absolute_addr().addr, a_); return 0; }
+u8 Cpu6502::op_sta_absx() { bus_->write(absolute_x_addr().addr, a_); return 0; }
+u8 Cpu6502::op_sta_absy() { bus_->write(absolute_y_addr().addr, a_); return 0; }
+u8 Cpu6502::op_sta_indx() { bus_->write(indexed_indirect_addr().addr, a_); return 0; }
+u8 Cpu6502::op_sta_indy() { bus_->write(indirect_indexed_addr().addr, a_); return 0; }
 
 // LDX
 u8 Cpu6502::op_ldx_imm()  { auto r = immediate();   x_ = r.value; update_zn(x_); return 0; }
@@ -321,14 +373,14 @@ u8 Cpu6502::op_ldy_abs()  { auto r = absolute();    y_ = r.value; update_zn(y_);
 u8 Cpu6502::op_ldy_absx() { auto r = absolute_x();  y_ = r.value; update_zn(y_); return r.page_crossed; }
 
 // STX
-u8 Cpu6502::op_stx_zp()   { u16 addr = fetch8();            bus_->write(addr, x_);   return 0; }
-u8 Cpu6502::op_stx_abs()  { u16 addr = fetch16();           bus_->write(addr, x_);   return 0; }
-u8 Cpu6502::op_stx_zpy()  { auto r = zero_page_y();         bus_->write(r.addr, x_); return 0; }
+u8 Cpu6502::op_stx_zp()   { bus_->write(zero_page_addr().addr, x_); return 0; }
+u8 Cpu6502::op_stx_abs()  { bus_->write(absolute_addr().addr, x_); return 0; }
+u8 Cpu6502::op_stx_zpy()  { bus_->write(zero_page_y_addr().addr, x_); return 0; }
 
 // STY
-u8 Cpu6502::op_sty_zp()   { u16 addr = fetch8();            bus_->write(addr, y_);   return 0; }
-u8 Cpu6502::op_sty_abs()  { u16 addr = fetch16();           bus_->write(addr, y_);   return 0; }
-u8 Cpu6502::op_sty_zpx()  { auto r = zero_page_x();         bus_->write(r.addr, y_); return 0; }
+u8 Cpu6502::op_sty_zp()   { bus_->write(zero_page_addr().addr, y_); return 0; }
+u8 Cpu6502::op_sty_abs()  { bus_->write(absolute_addr().addr, y_); return 0; }
+u8 Cpu6502::op_sty_zpx()  { bus_->write(zero_page_x_addr().addr, y_); return 0; }
 
 // ADC
 u8 Cpu6502::op_adc_imm()  { auto r = immediate();        return adc(r.value); }
@@ -437,13 +489,7 @@ u8 Cpu6502::op_rts() {
 u8 Cpu6502::op_brk() {
     // Consume padding byte; return address pushed is PC+1 (one past the padding byte)
     ++pc_;
-    push(static_cast<u8>(pc_ >> 8));
-    push(static_cast<u8>(pc_ & 0xFF));
-    push(status_ | static_cast<u8>(StatusFlag::Break) | kUnusedFlag);
-    set_flag(StatusFlag::InterruptDisable, true);
-    u16 lo = bus_->read(0xFFFE);
-    u16 hi = bus_->read(0xFFFF);
-    pc_ = static_cast<u16>((hi << 8) | lo);
+    service_interrupt(kIrqVector, true);
     return 0;
 }
 
@@ -478,7 +524,7 @@ u8 Cpu6502::op_sed() { set_flag(StatusFlag::Decimal, true);            return 0;
 std::array<Instruction, 256> Cpu6502::build_table() {
     std::array<Instruction, 256> t{};
     for (auto& inst : t) {
-        inst = {"NOP", 2, &Cpu6502::op_nop};
+        inst = {"???", 0, nullptr};  // unimplemented
     }
 
     // LDA
@@ -687,6 +733,8 @@ std::array<Instruction, 256> Cpu6502::build_table() {
     t[0xD8] = {"CLD", 2, &Cpu6502::op_cld};
     t[0xF8] = {"SED", 2, &Cpu6502::op_sed};
 
+    t[0xEA] = {"NOP", 2, &Cpu6502::op_nop_implied};
+
     add_unofficial_opcodes(t);
 
     return t;
@@ -696,10 +744,28 @@ const std::array<Instruction, 256> Cpu6502::kInstructionTable =
     Cpu6502::build_table();
 
 bool Cpu6502::supports_opcode(u8 opcode) {
-    return opcode == 0xEA || kInstructionTable[opcode].handler != &Cpu6502::op_nop;
+    return kInstructionTable[opcode].handler != nullptr;
 }
 
 void Cpu6502::step() {
+    const bool irq = irq_line_ && !flag(StatusFlag::InterruptDisable);
+    if (nmi_pending_ || irq) {
+        const u16 vector = nmi_pending_ ? kNmiVector : kIrqVector;
+        nmi_pending_ = false;
+        service_interrupt(vector, false);
+        cycles_ += kInterruptCycles;
+        return;
+    }
+
+    const u8 next = bus_->peek(pc_);
+    if (!supports_opcode(next)) {
+        std::ostringstream message;
+        message << "Unsupported opcode $" << std::uppercase << std::hex << std::setfill('0')
+                << std::setw(2) << static_cast<unsigned>(next)
+                << " at $" << std::setw(4) << pc_;
+        throw std::runtime_error(message.str());
+    }
+
     u8 opcode = fetch8();
     const auto& inst = kInstructionTable[opcode];
 

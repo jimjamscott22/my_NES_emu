@@ -4,7 +4,7 @@
 
 #include "bus.h"
 
-// Distinct from op_nop, which supports_opcode() treats as unimplemented.
+// Also the handler for the official NOP ($EA).
 u8 Cpu6502::op_nop_implied() { return 0; }
 
 // NOPs with an operand still read it; absolute,X pays the page-cross cycle.
@@ -22,7 +22,7 @@ u8 Cpu6502::op_lax() {
     return r.page_crossed;
 }
 
-template <AddressingResult (Cpu6502::*Mode)()>
+template <EffectiveAddress (Cpu6502::*Mode)()>
 u8 Cpu6502::op_sax() {
     bus_->write((this->*Mode)().addr, a_ & x_);
     return 0;
@@ -113,10 +113,10 @@ void Cpu6502::add_unofficial_opcodes(std::array<Instruction, 256>& t) {
     t[0xBF] = {"LAX ABS,Y",  4, &Cpu6502::op_lax<&Cpu6502::absolute_y>};
 
     // SAX
-    t[0x83] = {"SAX (ZP,X)", 6, &Cpu6502::op_sax<&Cpu6502::indexed_indirect>};
-    t[0x87] = {"SAX ZP",     3, &Cpu6502::op_sax<&Cpu6502::zero_page>};
-    t[0x8F] = {"SAX ABS",    4, &Cpu6502::op_sax<&Cpu6502::absolute>};
-    t[0x97] = {"SAX ZP,Y",   4, &Cpu6502::op_sax<&Cpu6502::zero_page_y>};
+    t[0x83] = {"SAX (ZP,X)", 6, &Cpu6502::op_sax<&Cpu6502::indexed_indirect_addr>};
+    t[0x87] = {"SAX ZP",     3, &Cpu6502::op_sax<&Cpu6502::zero_page_addr>};
+    t[0x8F] = {"SAX ABS",    4, &Cpu6502::op_sax<&Cpu6502::absolute_addr>};
+    t[0x97] = {"SAX ZP,Y",   4, &Cpu6502::op_sax<&Cpu6502::zero_page_y_addr>};
 
     add_rmw<&Cpu6502::do_slo>(t, 0x00, "SLO");
     add_rmw<&Cpu6502::do_rla>(t, 0x20, "RLA");
