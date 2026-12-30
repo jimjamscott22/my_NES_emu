@@ -16,11 +16,14 @@ cmake --build build --target check   # alias for above
 
 | Path | Purpose |
 |------|---------|
-| `include/cpu.h`, `include/bus.h`, `include/cartridge.h`, `include/validation.h`, `include/io_device.h`, `include/types.h` | Public interfaces; `u8`/`u16`/`u64` type aliases live in `types.h` |
+| `include/cpu.h`, `include/bus.h`, `include/cartridge.h`, `include/validation.h`, `include/io_device.h`, `include/ppu.h`, `include/console.h`, `include/types.h` | Public interfaces; `u8`/`u16`/`u64` type aliases live in `types.h` |
 | `src/cpu.cpp`, `src/cpu_unofficial.cpp`, `src/bus.cpp`, `src/cartridge.cpp`, `src/validation.cpp` | CPU, unofficial opcodes, bus, mapper-0 loader and trace validator, compiled into `nes_core` |
+| `src/ppu.cpp`, `src/console.cpp` | PPU registers, VRAM and timing; CPU/PPU/bus wiring (also in `nes_core`) |
 | `src/main.cpp` | `nes_emulator` executable entry point |
 | `tests/test_cpu.cpp`, `tests/test_cpu_unofficial.cpp` | CPU opcode tests |
 | `tests/test_cartridge.cpp`, `tests/test_validation.cpp` | Cartridge/bus and trace validator tests |
+| `tests/test_bus.cpp`, `tests/test_interrupts.cpp` | Bus port and CPU reset/interrupt tests |
+| `tests/test_ppu.cpp`, `tests/test_console.cpp` | PPU register and timing tests; CPU and PPU together |
 | `tests/test_framework.*` | Zero-dependency test harness (no external libs) |
 
 ## Code Style

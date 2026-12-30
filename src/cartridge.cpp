@@ -32,9 +32,15 @@ Cartridge Cartridge::from_ines(const std::vector<u8>& data) {
     cartridge.prg_.assign(data.begin() + 16, data.begin() + 16 + prg_size);
     if (chr_size == 0) {
         cartridge.chr_.resize(0x2000, 0); // NROM with CHR RAM
+        cartridge.chr_is_ram_ = true;
     } else {
         cartridge.chr_.assign(data.begin() + 16 + prg_size,
                               data.begin() + 16 + prg_size + chr_size);
+    }
+    if ((data[6] & 0x08) != 0) {
+        cartridge.mirroring_ = Mirroring::FourScreen;
+    } else if ((data[6] & 0x01) != 0) {
+        cartridge.mirroring_ = Mirroring::Vertical;
     }
     return cartridge;
 }
@@ -62,4 +68,14 @@ u8 Cartridge::cpu_read(u16 addr) const {
         throw std::out_of_range("NROM PRG read outside mapped ROM");
     }
     return prg_[(addr - 0x8000) % prg_.size()];
+}
+
+u8 Cartridge::ppu_read(u16 addr) const {
+    return chr_[addr & 0x1FFF];
+}
+
+void Cartridge::ppu_write(u16 addr, u8 data) {
+    if (chr_is_ram_) {
+        chr_[addr & 0x1FFF] = data;
+    }
 }

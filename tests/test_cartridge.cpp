@@ -48,6 +48,15 @@ TEST_CASE(test_nrom_32k_prg_and_chr_rom) {
     REQUIRE(cart.chr()[0] == 0x33);
 }
 
+TEST_CASE(test_ines_mirroring_comes_from_flags6) {
+    auto data = make_rom();
+    REQUIRE(Cartridge::from_ines(data).mirroring() == Mirroring::Horizontal);
+    data[6] = 0x01;
+    REQUIRE(Cartridge::from_ines(data).mirroring() == Mirroring::Vertical);
+    data[6] = 0x09;  // four-screen wins over the mirroring bit
+    REQUIRE(Cartridge::from_ines(data).mirroring() == Mirroring::FourScreen);
+}
+
 TEST_CASE(test_ines_rejects_invalid_and_truncated_images) {
     REQUIRE(rejects({}));
     REQUIRE(rejects(std::vector<u8>(15, 0)));

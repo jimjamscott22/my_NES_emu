@@ -37,6 +37,9 @@ struct AddressingResult {
 
 class Cpu6502 {
 public:
+    // Spent by the hardware on reset, and not counted in cycles().
+    static constexpr u8 kResetCycles = 7;
+
     explicit Cpu6502(Bus& bus);
 
     // Power-on reset: registers and cycle counter, then PC from the reset
@@ -44,7 +47,8 @@ public:
     void reset();
     // The same, but starting at a given address (tests, nestest's $C000).
     void reset(u16 start_address);
-    // Runs one instruction, or services one pending interrupt instead.
+    // Runs one instruction, or services one pending interrupt instead. An
+    // instruction that starts OAM DMA also takes the 513 or 514 stall cycles.
     // Throws std::runtime_error on an unimplemented opcode, changing nothing.
     void step();
     // NMI is edge-triggered: serviced once per call.

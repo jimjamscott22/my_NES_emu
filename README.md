@@ -13,9 +13,9 @@ understand how each subsystem works while you build it up incrementally.
   zero; swap in your preferred framework later if desired.
 
 ## Layout
-- `include/` public headers (`cpu.h`, `bus.h`, `cartridge.h`, `validation.h`, `io_device.h`, `types.h`)
-- `src/` CPU, bus, mapper-0 cartridge loader, trace validator, and CLI
-- `tests/` self-contained test runner and opcode tests
+- `include/` public headers (`cpu.h`, `bus.h`, `ppu.h`, `console.h`, `cartridge.h`, `validation.h`, `io_device.h`, `types.h`)
+- `src/` CPU, bus, PPU, console wiring, mapper-0 cartridge loader, trace validator, and CLI
+- `tests/` self-contained test runner and CPU, bus and PPU tests
 - `roms/` (create later) place test ROMs like `nestest.nes`
 
 ## Building
@@ -49,13 +49,29 @@ Implemented unofficial opcodes (the 76 that `nestest` uses): `NOP` variants,
 unchanged; the trace validator rejects them before executing.
 
 The CPU starts from the reset vector (`reset()`) or a given address, and takes
-NMI (`trigger_nmi()`) and IRQ (`set_irq_line()`) between instructions. A PPU can
-be attached to the bus at `$2000`-`$3FFF` through `IoDevice`; `peek()` reads
-without side effects, and store instructions never read their target. Dummy
+NMI (`trigger_nmi()`) and IRQ (`set_irq_line()`) between instructions. `peek()`
+reads without side effects, and store instructions never read their target. Dummy
 reads and writes and the finer interrupt timing quirks are not emulated.
 
 Status flags and cycle accounting follow 6502 behavior (branch adds 1 when
 taken, another +1 on page crossing).
+
+## PPU registers and timing
+
+`Console` wires the CPU, PPU and bus together and clocks the PPU three dots per
+CPU cycle. The PPU implements:
+
+- the registers `$2000`-`$2007`, mirrored through `$3FFF`, with their read and
+  write side effects, and OAM DMA through `$4014` (513 or 514 cycles)
+- VRAM: cartridge CHR, nametables with horizontal, vertical or four-screen
+  mirroring, and palette RAM
+- NTSC frame timing: vblank from scanline 241 to the pre-render line, NMI when
+  enabled, and the skipped dot on odd frames while rendering is on
+
+It draws nothing yet, so sprite 0 hit and sprite overflow never set, and there
+are no rendering-time quirks. Register accesses are timed to the instruction, not
+the bus cycle; the design spec in `docs/superpowers/specs/` lists what that
+leaves out. The `nes_emulator` program does not run games yet.
 
 ## CPU trace validation (Step 3)
 
@@ -94,7 +110,7 @@ VS/PlayChoice images, other mappers, trainers, invalid sizes and truncated
 images. In cartridge mode, the bus mirrors 2 KiB internal RAM and protects
 PRG ROM from writes; the lower cartridge space is a simple RAM placeholder.
 Without a cartridge, the bus retains flat writable memory for CPU tests.
-Bus reset clears RAM but retains the inserted ROM. No PPU/APU or persistent
+Bus reset clears RAM but retains the inserted ROM. No APU or persistent
 battery-backed RAM is implemented yet.
 
 All automated tests use synthetic data; no external ROM is needed:
@@ -109,6 +125,5 @@ build tools can build from a terminal. If `cmake` is unavailable, install
 CMake or enable **C++ CMake tools for Windows** in Visual Studio Installer.
 
 ## Next steps
-1. PPU registers and timing: `$2000`-`$2007`, VRAM, vblank and NMI.
-2. Rendering: background, sprites, then a window and controller input.
-3. APU and more mappers.
+1. Rendering: background, sprites, then a window and controller input.
+2. APU and more mappers.

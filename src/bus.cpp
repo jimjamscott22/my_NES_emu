@@ -3,6 +3,9 @@
 #include <utility>
 
 namespace {
+constexpr u16 kOamDmaRegister = 0x4014;
+constexpr u16 kOamDataRegister = 4;
+
 bool is_ppu_register(u16 addr) {
     return addr >= 0x2000 && addr < 0x4000;
 }
@@ -39,6 +42,10 @@ void Bus::write(u16 addr, u8 data) {
         ppu_->cpu_write(addr & 0x0007, data);
         return;
     }
+    if (ppu_ && addr == kOamDmaRegister) {
+        oam_dma(data);
+        return;
+    }
     if (cartridge_) {
         if (addr >= 0x8000) {
             return; // NROM PRG ROM cannot be written by the CPU.
@@ -68,8 +75,22 @@ void Bus::insert_cartridge(Cartridge cartridge) {
 
 void Bus::reset() {
     ram_.fill(0);
+    oam_dma_pending_ = false;
 }
 
 void Bus::attach_ppu(IoDevice& ppu) {
     ppu_ = &ppu;
+}
+
+bool Bus::take_oam_dma() {
+    const bool pending = oam_dma_pending_;
+    oam_dma_pending_ = false;
+    return pending;
+}
+
+void Bus::oam_dma(u8 page) {
+    for (u16 offset = 0; offset < 0x100; ++offset) {
+        ppu_->cpu_write(kOamDataRegister, read(static_cast<u16>((page << 8) | offset)));
+    }
+    oam_dma_pending_ = true;
 }
