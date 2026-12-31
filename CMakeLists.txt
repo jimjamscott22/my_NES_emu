@@ -11,6 +11,8 @@ add_library(nes_core
     src/cartridge.cpp
     src/validation.cpp
     src/cpu_unofficial.cpp
+    src/ppu.cpp
+    src/console.cpp
 )
 target_include_directories(nes_core PUBLIC include)
 
@@ -26,6 +28,8 @@ add_executable(cpu_tests
     tests/test_validation.cpp
     tests/test_bus.cpp
     tests/test_interrupts.cpp
+    tests/test_ppu.cpp
+    tests/test_console.cpp
     tests/test_framework.cpp
 )
 target_include_directories(cpu_tests PRIVATE include tests)

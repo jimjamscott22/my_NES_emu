@@ -4,11 +4,12 @@
 
 This is a C++20 NES emulator learning project built with CMake. Public headers live in `include/`, core implementations live in `src/`, and tests live in `tests/`.
 
-- `include/cpu.h`, `include/bus.h`, `include/cartridge.h`, `include/validation.h`, `include/types.h`: shared interfaces and fixed-width aliases.
-- `src/cpu.cpp`, `src/cpu_unofficial.cpp`, `src/bus.cpp`, `src/cartridge.cpp`, `src/validation.cpp`: emulator core compiled into the `nes_core` library.
+- `include/cpu.h`, `include/bus.h`, `include/cartridge.h`, `include/validation.h`, `include/io_device.h`, `include/ppu.h`, `include/console.h`, `include/types.h`: shared interfaces and fixed-width aliases.
+- `src/cpu.cpp`, `src/cpu_unofficial.cpp`, `src/bus.cpp`, `src/cartridge.cpp`, `src/validation.cpp`, `src/ppu.cpp`, `src/console.cpp`: emulator core compiled into the `nes_core` library.
 - `src/main.cpp`: executable entry point for `nes_emulator`.
 - `tests/test_cpu*.cpp`: CPU behavior tests using the local test harness.
 - `tests/test_cartridge.cpp`, `tests/test_validation.cpp`: cartridge/bus and trace validator tests.
+- `tests/test_bus.cpp`, `tests/test_interrupts.cpp`, `tests/test_ppu.cpp`, `tests/test_console.cpp`: bus, interrupt, PPU and CPU/PPU tests.
 - `tests/test_framework.*`: zero-dependency test registration and assertion utilities.
 - `GH-NES-graphic.png`: README image asset.
 

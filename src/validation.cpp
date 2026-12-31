@@ -99,10 +99,10 @@ std::size_t validate_trace(Cpu6502& cpu, const Bus& bus, std::istream& log,
     std::size_t matched = 0;
     while (max_instructions == 0 || matched < max_instructions) {
         State actual{cpu.pc(), cpu.a(), cpu.x(), cpu.y(), cpu.status(), cpu.sp(), cpu.cycles()};
-        if (actual.cycles > std::numeric_limits<u64>::max() - 7) {
+        if (actual.cycles > std::numeric_limits<u64>::max() - Cpu6502::kResetCycles) {
             fail(matched + 1, "cycle offset overflow", "representable CYC", actual);
         }
-        actual.cycles += 7;
+        actual.cycles += Cpu6502::kResetCycles;
         std::string line;
         try {
             std::getline(log, line);

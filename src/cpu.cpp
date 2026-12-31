@@ -12,6 +12,7 @@ constexpr u16 kNmiVector = 0xFFFA;
 constexpr u16 kResetVector = 0xFFFC;
 constexpr u16 kIrqVector = 0xFFFE;
 constexpr u8 kInterruptCycles = 7;
+constexpr u16 kOamDmaCycles = 513;
 }
 
 Cpu6502::Cpu6502(Bus& bus) : bus_(&bus) {}
@@ -28,6 +29,7 @@ void Cpu6502::reset(u16 start_address) {
     status_ = static_cast<u8>(StatusFlag::InterruptDisable) | kUnusedFlag;
     cycles_ = 0;
     nmi_pending_ = false;
+    bus_->take_oam_dma();  // drop one a caller left behind
     pc_ = start_address;
 }
 
@@ -772,4 +774,9 @@ void Cpu6502::step() {
     cycles_ += inst.base_cycles;
     u8 extra = (this->*inst.handler)();
     cycles_ += extra;
+
+    if (bus_->take_oam_dma()) {
+        // One more cycle to line up if the DMA starts on an odd one.
+        cycles_ += kOamDmaCycles + ((cycles_ + kResetCycles) & 1);
+    }
 }
